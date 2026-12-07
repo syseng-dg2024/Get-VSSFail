@@ -1,6 +1,6 @@
 #Requires -RunAsAdministrator
 param(
-    [int]$LastHours = 24,
+    [int]$LastHours = 168,
     [string]$LogPath = 'C:\Program Files\Microsoft SQL Server\90\Shared\SqlWriterLogger.txt',
     [string]$CoveLogPath = 'C:\ProgramData\MXB\Backup Manager\logs',
     [string]$OutputPath = 'C:\Temp\VSS_Analysis_Report.html'
