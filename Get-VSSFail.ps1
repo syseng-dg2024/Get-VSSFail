@@ -432,8 +432,9 @@ $(Tbl $vols @('Drive','SizeGB','FreeGB','FreePct'))
 "@
 
 if (-not (Test-Path -LiteralPath $ReportDir)) { New-Item -ItemType Directory -Path $ReportDir -Force | Out-Null }
-$out = Join-Path $ReportDir 'VSS_Analysis_Report.html'
-$html | Out-File -FilePath $out -Encoding UTF8 -Force
+$out = Join-Path $ReportDir ($env:COMPUTERNAME + '_VSS_Analysis_Report.html')
+if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Force }
+$html | Out-File -FilePath $out -Encoding UTF8
 
 Write-Host "VERDICT: $verdict"
 Write-Host $anchorNote
