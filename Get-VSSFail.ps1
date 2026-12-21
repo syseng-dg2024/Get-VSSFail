@@ -34,7 +34,21 @@ function Enc($s) {
     $t = $t -replace '"', '"'
     return $t
 }
-function Fmt($t) { if ($t) { return ([datetime]$t).ToString('yyyy-MM-dd HH:mm:ss.fff') } return '' }
+function SundayOnOrAfter($y, $m, $d) {
+    $x = Get-Date -Year $y -Month $m -Day $d -Hour 0 -Minute 0 -Second 0 -Millisecond 0
+    while ($x.DayOfWeek -ne 'Sunday') { $x = $x.AddDays(1) }
+    return $x
+}
+function ToEastern($t) {
+    $u = ([datetime]$t).ToUniversalTime()
+    $y = $u.Year
+    $dstStart = (SundayOnOrAfter $y 3 8).AddHours(7)    # 2nd Sunday in March, 2:00 AM EST = 07:00 UTC
+    $dstEnd   = (SundayOnOrAfter $y 11 1).AddHours(6)   # 1st Sunday in November, 2:00 AM EDT = 06:00 UTC
+    $off = -5
+    if ($u -ge $dstStart -and $u -lt $dstEnd) { $off = -4 }
+    return $u.AddHours($off)
+}
+function Fmt($t) { if ($t) { return (ToEastern $t).ToString('yyyy-MM-dd hh:mm:ss.fff tt') } return '' }
 function Stamp($s) { try { return [datetime]([string]$s) } catch { return $null } }
 function R1($x) { if ($null -eq $x) { return $null } return ([double]([int64]([double]$x * 10))) / 10 }
 function AbsV($x) { if ($x -lt 0) { return (0 - $x) } return $x }
@@ -235,7 +249,8 @@ if ($ftParam) {
     $ft = ($failed | Sort-Object End -Descending | Select-Object -First 1).End; $anchored = $true
     $anchorNote = 'Window centered on the latest failed backup job end (' + (Fmt $ft) + '). Use -FailureTime to override.'
 } else {
-    $cand = @($ev | Where-Object { ($_.Class -in 'VSS','volsnap') -and $_.Level -le 2 } | Sort-Object Time -Descending | Select-Object -First 1)
+    $cand = @($ev | Where-Object { ($_.Class -in 'VSS','volsnap') -and $_.Level -le 3 } | Sort-Object Time -Descending | Select-Object -First 1)
+    $vssErr = @($win | Where-Object { $_.Class -eq 'VSS' -and $_.Level -le 3 })
     if ($cand.Count -gt 0) { $ft = $cand[0].Time; $anchored = $true; $anchorNote = 'Window centered on the latest VSS/volsnap error in the guest (' + (Fmt $ft) + '). Use -FailureTime to override.' }
     else { $anchorNote = "No failed backup job or VSS/volsnap error found in the last $LastHours h. Showing the whole period; use -FailureTime to focus." }
 }
@@ -248,14 +263,14 @@ foreach ($p in $ExtraLogPath) {
     if (-not (Test-Path -LiteralPath $p)) { continue }
     foreach ($f in @(Get-ChildItem -LiteralPath $p -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $wS } | Select-Object -First 60)) {
         foreach ($ln in @(Get-Content -LiteralPath $f.FullName -ErrorAction SilentlyContinue)) {
-            if ($ln -notmatch 'freeze|thaw|VSSControl|wait timeout') { continue }
+            if ($ln -notmatch 'freez(e|ing)(?!Writer)|thaw|VSSControl|wait timeout') { continue }
             $t = $null
             if ($ln -match '\[(\d{2})\.(\d{2})\.(\d{4}) (\d{2}:\d{2}:\d{2})') {
                 $t = Stamp ($Matches[3] + '-' + $Matches[2] + '-' + $Matches[1] + ' ' + $Matches[4])
             } elseif ($ln -match '(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})') {
                 $t = Stamp $Matches[1]
             }
-            if ($t -and $t -ge $wS -and $t -le $wE) { $vl += [pscustomobject]@{ Time=$t; File=$f.Name; Text=$ln.Trim() } }
+            if ($t -and $t -ge $wS -and $t -le $wE) { $vl += [pscustomobject]@{ Time=$t; File=$f.Name; Text=(($ln -replace '^\[\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}:\d{2}\.\d+\]\s*','').Trim()) } }
         }
     }
 }
@@ -401,7 +416,7 @@ th{background:#0078d4;color:#fff;text-align:left;padding:6px} td{border-bottom:1
 $html = @"
 <!DOCTYPE html><html><head><meta charset='UTF-8'><title>VSS Analysis</title><style>$css</style></head><body>
 <h1>VSS / Backup Failure Analysis</h1>
-<p class="note">Host: $(Enc $env:COMPUTERNAME) | Generated: $(Enc (Fmt $now)) | Time zone: $(Enc $tzName) (all times local) | Searched: last $LastHours h | $(Enc $hvInfo)</p>
+<p class="note">Host: $(Enc $env:COMPUTERNAME) | Generated: $(Enc (Fmt $now)) | Server time zone: $(Enc $tzName) | All times shown in US Eastern, 12-hour | Searched: last $LastHours h | $(Enc $hvInfo)</p>
 <p class="note">Window: $(Enc (Fmt $wS)) to $(Enc (Fmt $wE)). $(Enc $anchorNote) Cove log files scanned: $coveFiles. SQL Writer log lines: $($wl.Count).</p>
 <div class="verdict" style="$vs">$(Enc $verdict)</div>
 <h2>Findings</h2>
