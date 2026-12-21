@@ -1,5 +1,6 @@
 # Requires -RunAsAdministrator
 # Written in part by AI. please view and test before using in production.
+[CmdletBinding(PositionalBinding=$false)]
 param(
     [int]$LastHours = 72,
     [string]$FailureTime = '',
@@ -52,6 +53,7 @@ function Tbl($items, [string[]]$props) {
 
 $ftParam = $null
 if ($FailureTime) { $ftParam = Stamp $FailureTime }
+if ($FailureTime -and -not $ftParam) { throw "Cannot read -FailureTime '$FailureTime'. Use quotes, for example '12/20/2026 8:00 PM'." }
 
 # ---- 1. Environment
 $cs = Get-CimInstance Win32_ComputerSystem
