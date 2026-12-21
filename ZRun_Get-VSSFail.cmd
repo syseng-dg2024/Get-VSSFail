@@ -12,7 +12,7 @@ if %errorlevel% neq 0 (
 set "WORK=%~dp0"
 set "APPROOT=%WORK%Get-VSSFail\"
 set "PS1=%APPROOT%Get-VSSFail.ps1"
-set "URL=https://raw.githubusercontent.com/syseng-dg2024/Get-WindowsUpdate/main/Get-VSSFail.ps1"
+set "URL=https://raw.githubusercontent.com/syseng-dg2024/Get-VSSFail/main/Get-VSSFail.ps1"
 
 REM Create the application folder
 if not exist "%APPROOT%" mkdir "%APPROOT%"
