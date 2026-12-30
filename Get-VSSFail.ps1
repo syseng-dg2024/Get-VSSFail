@@ -93,7 +93,7 @@ body{font-family:Segoe UI,Tahoma,sans-serif;margin:0;color:#222;background:#f5f7
 .wrap{max-width:1100px;margin:0 auto;padding:20px}
 h1{color:#0a4f8a;margin:0 0 4px;font-size:22px} h2{color:#0a4f8a;font-size:16px;margin:18px 0 6px}
 table{border-collapse:collapse;width:100%;font-size:12px;background:#fff;margin:6px 0 10px}
-th{background:#e8eef5;color:#0a4f8a;text-align:left;padding:5px} td{border-bottom:1px solid #eee;padding:4px 5px;vertical-align:top;word-break:break-word} td:nth-child(1){white-space:nowrap} td:nth-child(3){white-space:nowrap}
+th{background:#e8eef5;color:#0a4f8a;text-align:left;padding:5px} td{border-bottom:1px solid #eee;padding:4px 5px;vertical-align:top;word-break:break-word} .tl td:nth-child(1),.tl td:nth-child(3){white-space:nowrap} table{table-layout:auto} td,th{min-width:0}
 details{background:#fff;border:1px solid #dde3ea;border-radius:4px;margin:8px 0;padding:0 10px}
 summary{cursor:pointer;font-weight:600;color:#0a4f8a;padding:8px 0}
 .verdict{font-size:16px;font-weight:bold;padding:8px 12px;border-radius:4px;background:#fde7e9;color:#b00020}
@@ -136,7 +136,7 @@ function Stamp($s) { try { return [datetime]([string]$s) } catch { return $null 
 function R1($x) { if ($null -eq $x) { return $null } return ([double]([int64]([double]$x * 10))) / 10 }
 function AbsV($x) { if ($x -lt 0) { return (0 - $x) } return $x }
 function Short($s, $n) { $t = ([string]$s -replace '\s+',' ').Trim(); if ($t.Length -gt $n) { return $t.Substring(0,$n) + '...' } return $t }
-function Tbl($items, [string[]]$props) {
+function Tbl($items, [string[]]$props, [string]$cls = '') {
     $rows = @()
     foreach ($i in $items) {
         $cells = @()
@@ -146,7 +146,7 @@ function Tbl($items, [string[]]$props) {
     if ($rows.Count -eq 0) { return '<p class="none">None found.</p>' }
     $head = ''
     foreach ($p in $props) { $head += ('<th>' + (Enc $p) + '</th>') }
-    return ('<table><tr>' + $head + '</tr>' + ($rows -join '') + '</table>')
+    return ('<table class="' + $cls + '"><tr>' + $head + '</tr>' + ($rows -join '') + '</table>')
 }
 # Runs vssadmin as a child process. Never waits longer than $Sec; kills it if still running.
 function Invoke-TimedVss([string]$VssArgs, [int]$Sec) {
@@ -514,13 +514,13 @@ if ($failed.Count -gt 0) {
                   '<h2>Backup Application Root Cause</h2><p class="note">' + (Enc $timeCheck) + '</p><ul>' + $rcHtml + '</ul><h2>Next Steps</h2><ul>' + $nextHtml + '</ul>'
 }
 # Section helper: collapsible block; omitted when there is nothing to show. $open = expanded by default.
-function Sec([string]$title, $items, [string[]]$props, [bool]$open) {
+function Sec([string]$title, $items, [string[]]$props, [bool]$open, [string]$cls = '') {
     if (@($items).Count -eq 0) { return '' }
     $o = ''; if ($open) { $o = ' open' }
-    return ('<details' + $o + '><summary>' + (Enc $title) + ' (' + @($items).Count + ')</summary>' + (Tbl $items $props) + '</details>')
+    return ('<details' + $o + '><summary>' + (Enc $title) + ' (' + @($items).Count + ')</summary>' + (Tbl $items $props $cls) + '</details>')
 }
 $dcHtml = ''
-if ($isDC) { $dcHtml = Sec 'DC snapshot timeline (window)' $dcView @('Time','Source','Id','Level','Text') $true }
+if ($isDC) { $dcHtml = Sec 'DC snapshot timeline (window)' $dcView @('Time','Source','Id','Level','Text') $true 'tl' }
 $sqlHtml = Sec 'SQL Writer snapshot start/end' $setRows @('Set','Begin','FreezeToThawSec','BackupComplete','End','BCtoEndMin','Status') $true
 $veeamHtml = ''
 if ($VeeamInstalled) { $veeamHtml = Sec 'Veeam guest log lines (window)' $vlRows @('Time','File','Text') $true }
