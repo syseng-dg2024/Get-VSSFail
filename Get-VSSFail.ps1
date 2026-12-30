@@ -265,7 +265,7 @@ foreach ($e in $bm) {
         $errs = 0; if ($m -match 'Errors count: (\d+)') { $errs = [int]$Matches[1] }
         $start = $openJobs[$src]; if ($openJobs.ContainsKey($src)) { $openJobs.Remove($src) }
         $dur = $null; if ($start) { $dur = R1 (($e.TimeCreated - $start).TotalMinutes) }
-        $jobs += [pscustomobject]@{ Source=$src; Start=(Fmt $start); End=(Fmt $e.TimeCreated); EndRaw=$e.TimeCreated; Minutes=$dur; Status=$status; Errors=$errs }
+        $jobs += [pscustomobject]@{ Source=$src; Start=(Fmt $start); StartRaw=$start; End=(Fmt $e.TimeCreated); EndRaw=$e.TimeCreated; Minutes=$dur; Status=$status; Errors=$errs }
     }
 }
 $openJobList = @()
@@ -332,7 +332,7 @@ if ($jobs.Count -eq 0 -and $cove.Count -gt 0) {
             $errs = 0; if ($c.Msg -match 'Errors count: (\d+)') { $errs = [int]$Matches[1] }
             $st = $open2[$src]; if ($open2.ContainsKey($src)) { $open2.Remove($src) }
             $dur = $null; if ($st) { $dur = R1 (($c.Time - $st).TotalMinutes) }
-            $jobs += [pscustomobject]@{ Source=$src; Start=(Fmt $st); End=(Fmt $c.Time); EndRaw=$c.Time; Minutes=$dur; Status=$status; Errors=$errs }
+            $jobs += [pscustomobject]@{ Source=$src; Start=(Fmt $st); StartRaw=$st; End=(Fmt $c.Time); EndRaw=$c.Time; Minutes=$dur; Status=$status; Errors=$errs }
         }
     }
 }
@@ -408,8 +408,8 @@ elseif ($failed.Count -gt 0) {
 if ($anchored) { $wS = $ft.AddMinutes(0 - $WindowMinutes); $wE = $ft.AddMinutes($WindowMinutes) } else { $wS = $cutoff; $wE = $now }
 # No -FailureTime given: widen the window to cover the whole failed job (start to end)
 if (-not $ftParam -and $failed.Count -gt 0) {
-    $fj = $failed | Sort-Object End -Descending | Select-Object -First 1
-    if ($fj.Start) { $wS = $fj.Start.AddMinutes(-5); $wE = $fj.End.AddMinutes(5) }
+    $fj = $failed | Sort-Object EndRaw -Descending | Select-Object -First 1
+    if ($fj.StartRaw) { $wS = $fj.StartRaw.AddMinutes(-5); $wE = $fj.EndRaw.AddMinutes(5) }
 }
 $win = @($ev | Where-Object { $_.Time -ge $wS -and $_.Time -le $wE } | Sort-Object Time)
 
