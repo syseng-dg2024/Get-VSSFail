@@ -93,7 +93,7 @@ body{font-family:Segoe UI,Tahoma,sans-serif;margin:0;color:#222;background:#f5f7
 .wrap{max-width:1100px;margin:0 auto;padding:20px}
 h1{color:#0a4f8a;margin:0 0 4px;font-size:22px} h2{color:#0a4f8a;font-size:16px;margin:18px 0 6px}
 table{border-collapse:collapse;width:100%;font-size:12px;background:#fff;margin:6px 0 10px}
-th{background:#e8eef5;color:#0a4f8a;text-align:left;padding:5px} td{border-bottom:1px solid #eee;padding:4px 5px;vertical-align:top;word-break:break-word}
+th{background:#e8eef5;color:#0a4f8a;text-align:left;padding:5px} td{border-bottom:1px solid #eee;padding:4px 5px;vertical-align:top;word-break:break-word} td:nth-child(1){white-space:nowrap} td:nth-child(3){white-space:nowrap}
 details{background:#fff;border:1px solid #dde3ea;border-radius:4px;margin:8px 0;padding:0 10px}
 summary{cursor:pointer;font-weight:600;color:#0a4f8a;padding:8px 0}
 .verdict{font-size:16px;font-weight:bold;padding:8px 12px;border-radius:4px;background:#fde7e9;color:#b00020}
@@ -406,11 +406,16 @@ elseif ($failed.Count -gt 0) {
     else { $anchorNote = "No failed job or VSS/volsnap error found in the last $LastHours h. Showing the whole period; use -FailureTime to focus." }
 }
 if ($anchored) { $wS = $ft.AddMinutes(0 - $WindowMinutes); $wE = $ft.AddMinutes($WindowMinutes) } else { $wS = $cutoff; $wE = $now }
+# No -FailureTime given: widen the window to cover the whole failed job (start to end)
+if (-not $ftParam -and $failed.Count -gt 0) {
+    $fj = $failed | Sort-Object End -Descending | Select-Object -First 1
+    if ($fj.Start) { $wS = $fj.Start.AddMinutes(-5); $wE = $fj.End.AddMinutes(5) }
+}
 $win = @($ev | Where-Object { $_.Time -ge $wS -and $_.Time -le $wE } | Sort-Object Time)
 
 $dcView = @()
 $inWin = @($dcAll | Where-Object { $_.TimeRaw -ge $wS -and $_.TimeRaw -le $wE })
-foreach ($g in @($inWin | Group-Object { [string]$_.Id + '|' + $_.Source + '|' + ($_.Text -replace '\d+','#') })) {
+foreach ($g in @($inWin | Group-Object { if ($_.Source -eq 'ESENT' -or $_.Source -eq 'Backup Manager') { [string]$_.TimeRaw.Ticks + '|' + $_.Id } else { [string]$_.Id + '|' + $_.Source + '|' + ($_.Text -replace '\d+','#') } })) {
     $f1 = $g.Group[0]; $l1 = $g.Group[$g.Count - 1]
     $t = $f1.Text
     if ($g.Count -gt 1) { $t = '[x' + $g.Count + ', last ' + (Fmt $l1.TimeRaw) + '] ' + $t }
