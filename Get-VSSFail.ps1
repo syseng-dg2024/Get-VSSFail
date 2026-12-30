@@ -89,12 +89,15 @@ $ReferenceRows = @(
 )
 # --- Report styling
 $ReportCss = @'
-body{font-family:Segoe UI,Tahoma,sans-serif;margin:24px;color:#222;background:#f5f7fa}
-h1{color:#0a4f8a;margin-bottom:4px} h2{color:#0a4f8a;border-bottom:2px solid #0078d4;padding-bottom:4px;margin-top:24px}
-table{border-collapse:collapse;width:100%;font-size:12px;background:#fff;margin-bottom:12px}
-th{background:#0078d4;color:#fff;text-align:left;padding:6px} td{border-bottom:1px solid #ddd;padding:5px;vertical-align:top;word-break:break-word}
-.verdict{font-size:18px;font-weight:bold;padding:10px;border-radius:4px;background:#fde7e9;color:#b00020}
-.note{color:#555;font-size:12px} .none{color:#666;font-style:italic}
+body{font-family:Segoe UI,Tahoma,sans-serif;margin:0;color:#222;background:#f5f7fa}
+.wrap{max-width:1100px;margin:0 auto;padding:20px}
+h1{color:#0a4f8a;margin:0 0 4px;font-size:22px} h2{color:#0a4f8a;font-size:16px;margin:18px 0 6px}
+table{border-collapse:collapse;width:100%;font-size:12px;background:#fff;margin:6px 0 10px}
+th{background:#e8eef5;color:#0a4f8a;text-align:left;padding:5px} td{border-bottom:1px solid #eee;padding:4px 5px;vertical-align:top;word-break:break-word}
+details{background:#fff;border:1px solid #dde3ea;border-radius:4px;margin:8px 0;padding:0 10px}
+summary{cursor:pointer;font-weight:600;color:#0a4f8a;padding:8px 0}
+.verdict{font-size:16px;font-weight:bold;padding:8px 12px;border-radius:4px;background:#fde7e9;color:#b00020}
+.summary{margin:6px 0;font-size:13px} .note{color:#666;font-size:11px} .none{color:#666;font-style:italic}
 '@
 # =====================================================================
 # END CONFIGURATION
@@ -505,42 +508,43 @@ if ($failed.Count -gt 0) {
     $backupHtml = '<h2>Failed Backup Jobs</h2>' + (Tbl $failed @('Source','Start','End','Minutes','Status','Errors')) +
                   '<h2>Backup Application Root Cause</h2><p class="note">' + (Enc $timeCheck) + '</p><ul>' + $rcHtml + '</ul><h2>Next Steps</h2><ul>' + $nextHtml + '</ul>'
 }
+# Section helper: collapsible block; omitted when there is nothing to show. $open = expanded by default.
+function Sec([string]$title, $items, [string[]]$props, [bool]$open) {
+    if (@($items).Count -eq 0) { return '' }
+    $o = ''; if ($open) { $o = ' open' }
+    return ('<details' + $o + '><summary>' + (Enc $title) + ' (' + @($items).Count + ')</summary>' + (Tbl $items $props) + '</details>')
+}
 $dcHtml = ''
-if ($isDC) { $dcHtml = '<h2>DC Snapshot Timeline (window)</h2>' + (Tbl $dcView @('Time','Source','Id','Level','Text')) }
-$sqlHtml = ''
-if ($setRows.Count -gt 0) { $sqlHtml = '<h2>SQL Writer Snapshot Sets</h2>' + (Tbl $setRows @('Set','Begin','FreezeToThawSec','BackupComplete','End','BCtoEndMin','Status')) }
+if ($isDC) { $dcHtml = Sec 'DC snapshot timeline (window)' $dcView @('Time','Source','Id','Level','Text') $true }
+$sqlHtml = Sec 'SQL Writer snapshot sets' $setRows @('Set','Begin','FreezeToThawSec','BackupComplete','End','BCtoEndMin','Status') $false
 $veeamHtml = ''
-if ($VeeamInstalled) { $veeamHtml = '<h2>Veeam Guest Log Lines (window)</h2>' + (Tbl $vlRows @('Time','File','Text')) }
+if ($VeeamInstalled) { $veeamHtml = Sec 'Veeam guest log lines (window)' $vlRows @('Time','File','Text') $false }
+$envHtml = '<details><summary>Environment: writers, providers, services, volumes</summary>' + (Tbl $writers @('Name','State','LastError')) + (Tbl $providers @('Name','Type','Version')) + (Tbl $svcRows @('Service','Status','StartType')) + (Tbl $vols @('Drive','SizeGB','FreeGB','FreePct')) + '</details>'
+$refHtml = '<details><summary>Reference</summary>' + (Tbl $ReferenceRows @('Item','Detail','Source')) + '</details>'
+$bakHtml = Sec 'Profile .bak keys' $bakRows @('Key','ProfilePath') $true
+$openHtml = Sec 'Backup jobs with no finish event' $openJobList @('Source','Started','Note') $true
+$errHtml = Sec 'Error codes (searched period)' $errView @('First','Last','Code','Meaning','Source','Count','Text') $false
+$fdHigh = @($fdSorted | Where-Object { $_.Priority -ne 'Info' })
 
 $html = @"
-<!DOCTYPE html><html><head><meta charset='UTF-8'><title>VSS Analysis</title><style>$ReportCss</style></head><body>
+<!DOCTYPE html><html><head><meta charset='UTF-8'><title>VSS Analysis</title><style>$ReportCss</style></head><body><div class="wrap">
 <h1>VSS / Backup Failure Analysis</h1>
-<p class="note">Host: $(Enc $env:COMPUTERNAME) | Generated: $(Enc (Fmt $now)) | Server time zone: $(Enc $tzName) | Times shown in US Eastern | Searched: last $LastHours h | $(Enc $hvInfo)</p>
-<p class="note">Window: $(Enc (Fmt $wS)) to $(Enc (Fmt $wE)). $(Enc $anchorNote) Cove log files scanned: $coveFiles.</p>
+<p class="note">$(Enc $env:COMPUTERNAME) | Generated $(Enc (Fmt $now)) (US Eastern) | Last $LastHours h | Window $(Enc (Fmt $wS)) to $(Enc (Fmt $wE))</p>
 <div class="verdict" style="$vs">$(Enc $verdict)</div>
-<p class="note">$(Enc $summary)</p>
+<p class="summary">$(Enc $summary)</p>
 <h2>Findings</h2>
-$(Tbl $fdSorted @('Priority','Area','Finding','Action'))
+$(Tbl $fdHigh @('Priority','Area','Finding','Action'))
 $dcHtml
-<h2>Profile .bak Keys</h2>
-$(Tbl $bakRows @('Key','ProfilePath'))
-<h2>Backup Jobs With No Finish Event</h2>
-$(Tbl $openJobList @('Source','Started','Note'))
+$bakHtml
+$openHtml
 $backupHtml
+$errHtml
 $veeamHtml
 $sqlHtml
-<h2>Error Codes (searched period)</h2>
-$(Tbl $errView @('First','Last','Code','Meaning','Source','Count','Text'))
-<h2>VSS Writers (current state)</h2>
-$(Tbl $writers @('Name','State','LastError'))
-<h2>VSS Providers</h2>
-$(Tbl $providers @('Name','Type','Version'))
-<h2>Services And Volumes</h2>
-$(Tbl $svcRows @('Service','Status','StartType'))
-$(Tbl $vols @('Drive','SizeGB','FreeGB','FreePct'))
-<h2>Reference</h2>
-$(Tbl $ReferenceRows @('Item','Detail','Source'))
-</body></html>
+$envHtml
+$refHtml
+<p class="note">$(Enc $anchorNote) $(Enc $hvInfo) | Time zone: $(Enc $tzName) | Cove log files scanned: $coveFiles</p>
+</div></body></html>
 "@
 
 if (-not (Test-Path -LiteralPath $ReportDir)) { New-Item -ItemType Directory -Path $ReportDir -Force | Out-Null }
