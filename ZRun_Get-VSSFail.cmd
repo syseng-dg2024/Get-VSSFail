@@ -19,7 +19,7 @@ if not exist "%APPROOT%" mkdir "%APPROOT%"
 
 REM Download if the script is missing
 if not exist "%PS1%" (
-    echo Get-VeeamFail.ps1 not found. Downloading latest from GitHub...
+    echo Get-VSSFail.ps1 not found. Downloading latest from GitHub...
     powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing -Uri '%URL%' -OutFile '%PS1%'"
     if not exist "%PS1%" (
         echo ERROR: Download failed. Check internet access to github.com.
