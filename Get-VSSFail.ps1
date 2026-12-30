@@ -516,14 +516,14 @@ function Sec([string]$title, $items, [string[]]$props, [bool]$open) {
 }
 $dcHtml = ''
 if ($isDC) { $dcHtml = Sec 'DC snapshot timeline (window)' $dcView @('Time','Source','Id','Level','Text') $true }
-$sqlHtml = Sec 'SQL Writer snapshot sets' $setRows @('Set','Begin','FreezeToThawSec','BackupComplete','End','BCtoEndMin','Status') $false
+$sqlHtml = Sec 'SQL Writer snapshot start/end' $setRows @('Set','Begin','FreezeToThawSec','BackupComplete','End','BCtoEndMin','Status') $true
 $veeamHtml = ''
-if ($VeeamInstalled) { $veeamHtml = Sec 'Veeam guest log lines (window)' $vlRows @('Time','File','Text') $false }
+if ($VeeamInstalled) { $veeamHtml = Sec 'Veeam guest log lines (window)' $vlRows @('Time','File','Text') $true }
 $envHtml = '<details><summary>Environment: writers, providers, services, volumes</summary>' + (Tbl $writers @('Name','State','LastError')) + (Tbl $providers @('Name','Type','Version')) + (Tbl $svcRows @('Service','Status','StartType')) + (Tbl $vols @('Drive','SizeGB','FreeGB','FreePct')) + '</details>'
 $refHtml = '<details><summary>Reference</summary>' + (Tbl $ReferenceRows @('Item','Detail','Source')) + '</details>'
 $bakHtml = Sec 'Profile .bak keys' $bakRows @('Key','ProfilePath') $true
 $openHtml = Sec 'Backup jobs with no finish event' $openJobList @('Source','Started','Note') $true
-$errHtml = Sec 'Error codes (searched period)' $errView @('First','Last','Code','Meaning','Source','Count','Text') $false
+$errHtml = Sec 'Error codes (searched period)' $errView @('First','Last','Code','Meaning','Source','Count','Text') $true
 $fdHigh = @($fdSorted | Where-Object { $_.Priority -ne 'Info' })
 
 $html = @"
@@ -541,9 +541,6 @@ $backupHtml
 $errHtml
 $veeamHtml
 $sqlHtml
-$envHtml
-$refHtml
-<p class="note">$(Enc $anchorNote) $(Enc $hvInfo) | Time zone: $(Enc $tzName) | Cove log files scanned: $coveFiles</p>
 </div></body></html>
 "@
 
